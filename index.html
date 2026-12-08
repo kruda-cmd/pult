@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Пульт цілей команди</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700;800&family=Golos+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--night:#0c0f24;--plum:#26123a;--wine:#5e1220;--red:#d23a3f;--gold:#e8c36a;--gold3:#f8e2a6;--cream:#f6ead0;--bulb:#ffdf8f;--green:#4fd18b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Golos Text',sans-serif;color:var(--cream);min-height:100vh;padding:30px 40px;
+ background:radial-gradient(ellipse 60% 50% at 80% 0%,rgba(94,18,32,.7),transparent 70%),radial-gradient(ellipse 60% 60% at 0% 100%,rgba(38,18,58,.9),transparent 70%),var(--night)}
+body::before{content:"";position:fixed;left:0;right:0;top:12px;height:12px;background:radial-gradient(circle,var(--bulb) 0 4px,transparent 6px) 0 0/34px 12px repeat-x;filter:drop-shadow(0 0 5px var(--bulb));animation:blink 1.6s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+h1,h2,.n,.k{font-family:'Unbounded',sans-serif}
+.top{display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px}
+.k{font-size:13px;letter-spacing:.3em;color:var(--gold)}
+h1{font-size:40px;font-weight:800;margin-top:6px}
+h1 span{color:var(--gold)}
+.date{font-size:15px;color:#bfae8e}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}
+.tile{background:rgba(255,255,255,.05);border:1px solid rgba(232,195,106,.28);border-radius:20px;padding:16px 20px}
+.tile small{font-size:13px;color:#cdbf9f}
+.n{font-size:40px;font-weight:800;color:var(--gold3);margin-top:4px}
+.main{display:grid;grid-template-columns:2.1fr 1fr;gap:16px}
+.goals{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.g{background:#fbf2dc;color:#2a1a10;border-radius:18px;padding:20px;position:relative;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.g::after{content:"";position:absolute;inset:6px;border:2px dashed rgba(178,36,47,.35);border-radius:13px;pointer-events:none}
+.ring{flex:none;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#ead9b8 0)}
+.ring b{width:92px;height:92px;border-radius:50%;background:#fbf2dc;display:grid;place-items:center;font-family:'Unbounded';font-size:24px}
+.g h2{font-size:18px;line-height:1.3;font-weight:700}
+.g p{font-size:14px;color:#7a6650;margin-top:4px}
+.side{display:flex;flex-direction:column;gap:14px}
+.box{background:rgba(255,255,255,.05);border:1px solid rgba(232,195,106,.28);border-radius:20px;padding:16px 18px}
+.box h3{font-family:'Unbounded';font-size:13px;color:var(--gold);letter-spacing:.15em;margin-bottom:12px}
+.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.heat i{aspect-ratio:1;border-radius:6px;background:rgba(255,255,255,.08)}
+.heat i.l1{background:#6b3a2a}.heat i.l2{background:#b0803a}.heat i.l3{background:var(--gold)}.heat i.t{outline:2px solid #fff}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badges span{font-size:12px;font-weight:600;background:rgba(232,195,106,.15);border:1px solid var(--gold);color:var(--gold3);border-radius:30px;padding:6px 10px}
+.badges span.off{opacity:.35;border-style:dashed}
+</style></head><body>
+<div class="top"><div><div class="k">★ ПУЛЬТ ЦІЛЕЙ КОМАНДИ ★</div><h1>Грудень: <span id="tot">0%</span> шляху пройдено</h1></div><div class="date" id="date"></div></div>
+<div class="row" id="tiles"></div>
+<div class="main"><div class="goals" id="goals"></div>
+<div class="side"><div class="box"><h3>АКТИВНІСТЬ ЗА 5 ТИЖНІВ</h3><div class="heat" id="heat"></div></div>
+<div class="box"><h3>ДОСЯГНЕННЯ</h3><div class="badges" id="badges"></div></div></div></div>
+<script>
+// ===== НАЛАШТУВАННЯ =====
+const SHEET_ID='1pEna84pPFKInHy-HGJ30o9XClp2eUTqtS7eEb9QKx-E'; // таблиця «Пульт цілей — дані»
+const REFRESH_MIN=5; // як часто оновлювати дані, хвилин
+// Приклад даних — показується, якщо таблиця недоступна
+const DEMO={goals:[['Автоматизувати рутинні процеси','4','5','процесів','31.12.2026'],['Запустити внутрішні сайти','3','3','сайти','20.12.2026'],['Навчити колег працювати з ШІ','6','10','колег','31.12.2026'],['Зібрати банк ідей','37','50','ідей','25.12.2026'],['Скоротити ручні звіти','18','30','% годин','31.12.2026'],['Провести воркшоп для інтернів','0','1','воркшоп','11.12.2026']],
+act:[1,2,2,3,1,0,0,2,3,3,2,1,0,1,3,2,1,2,3,0,0,1,2,3,3,2,1,0,2,3,1,2,3,3,2].map(x=>['',String(x)]),
+badges:[['🏆 Перший сайт','TRUE'],['⚡ 5 автоматизацій','FALSE'],['💸 Нуль гривень на сервери','TRUE'],['🎓 10 учнів','FALSE'],['💡 50 ідей','FALSE'],['🎤 Воркшоп проведено','FALSE']],
+set:[['Назва пульта','Пульт цілей команди'],['Місяць','Грудень'],['Останній день періоду','31.12.2026'],['Витрачено на сервіси, ₴','0']]};
+// Читає аркуш таблиці як CSV
+function csv(t){const r=[];let row=[],c='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='\"'&&t[i+1]=='\"'){c+='\"';i++}else if(ch=='\"')q=false;else c+=ch}else if(ch=='\"')q=true;else if(ch==','){row.push(c);c=''}else if(ch=='\n'){row.push(c);r.push(row);row=[];c=''}else if(ch!='\r')c+=ch}if(c||row.length){row.push(c);r.push(row)}return r}
+// Читає аркуш через JSONP (працює і з файлу на комп'ютері, і з сайту)
+let _cb=0;function sheet(n){return new Promise((ok,no)=>{const f='__pult'+(_cb++);const sc=document.createElement('script');const t=setTimeout(()=>{no();sc.remove()},12000);
+window[f]=d=>{clearTimeout(t);sc.remove();delete window[f];if(d.status!='ok')return no();ok(d.table.rows.map(r=>r.c.map(c=>!c?'':typeof c.v=='boolean'?(c.v?'TRUE':'FALSE'):(c.f!=null?c.f:String(c.v??'')))))};
+sc.onerror=()=>{clearTimeout(t);no()};sc.src='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/gviz/tq?headers=1&tqx=responseHandler:'+f+'&sheet='+encodeURIComponent(n)+'&t='+Date.now();document.head.appendChild(sc)})}
+const num=s=>parseFloat(String(s).replace(',','.').replace(/[^0-9.\-]/g,''))||0;
+const dt=s=>{const m=String(s).match(/(\d+)\.(\d+)\.(\d+)/);return m?new Date(+m[3],m[2]-1,+m[1]):null};
+// Малює пульт
+function draw(D,live){const S=Object.fromEntries(D.set.map(r=>[r[0],r[1]]));
+const G=D.goals.filter(r=>r[0]).map(r=>({t:r[0],d:num(r[1]),p:num(r[2]),u:r[3],dl:(r[4]||'').slice(0,5)}));
+const pc=g=>g.p?Math.min(100,Math.round(g.d/g.p*100)):0;const now=new Date();now.setHours(0,0,0,0);
+const end=dt(S['Останній день періоду']);const left=end?Math.max(0,Math.round((end-now)/864e5)):0;
+document.querySelector('.k').textContent='★ '+(S['Назва пульта']||'Пульт цілей').toUpperCase()+' ★';
+const avg=G.length?Math.round(G.reduce((s,g)=>s+pc(g),0)/G.length):0;
+document.querySelector('h1').innerHTML=(S['Місяць']||'')+': <span>'+avg+'%</span> шляху пройдено';
+const st=live?'● Дані з таблиці · оновлено '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}):'○ Приклад даних (таблиця недоступна)';
+date.innerHTML='Сьогодні: '+new Date().toLocaleDateString('uk-UA',{day:'numeric',month:'long'})+' · до кінця періоду '+left+' дн.<br><small style=\"opacity:.7\">'+st+'</small>';
+const A=D.act.map(r=>Math.max(0,Math.min(3,num(r[1])))).slice(-35);let streak=0;for(let i=A.length-1;i>=0&&A[i]>0;i--)streak++;
+const done=G.filter(g=>pc(g)>=100).length;
+tiles.innerHTML=[['🎯 Цілей у роботі',G.length-done],['✅ Виконано',done],['🔥 Днів поспіль з прогресом',streak],['💰 Витрачено на сервіси',num(S['Витрачено на сервіси, ₴'])+' ₴']].map(x=>'<div class=\"tile\"><small>'+x[0]+'</small><div class=\"n\">'+x[1]+'</div></div>').join('');
+goals.innerHTML=G.map(g=>{const p=pc(g),c=p>=100?'#2e9d61':p>=60?'#c99a3c':'#d23a3f';return '<div class=\"g\"><div class=\"ring\" style=\"--p:'+p+';--c:'+c+'\"><b>'+p+'%</b></div><div><h2>'+g.t+'</h2><p>'+g.d+' з '+g.p+' '+g.u+' · до '+g.dl+'</p></div></div>'}).join('');
+heat.innerHTML=A.map((a,i)=>'<i class=\"l'+a+(i==A.length-1?' t':'')+'\"></i>').join('');
+badges.innerHTML=D.badges.filter(b=>b[0]).map(b=>'<span class=\"'+(String(b[1]).toUpperCase()=='TRUE'?'':'off')+'\">'+b[0]+'</span>').join('')}
+// Завантажує всі аркуші; якщо не вдалося — показує приклад
+async function load(){try{const [goals,act,badges,set]=await Promise.all(['Цілі','Активність','Досягнення','Налаштування'].map(sheet));draw({goals,act,badges,set},true)}catch(e){draw(DEMO,false)}}
+load();setInterval(load,REFRESH_MIN*60000);
+</script></body></html>
